@@ -2708,6 +2708,10 @@ async function runConfluenceMerge(rows, colMap, valueMap){
       }
       if(field==="jiraTicket"){
         const info = extractJiraInfo(val);
+        // Weder Schlüssel noch Link (z. B. Spalte „Titel / JIRA“ mit nur dem
+        // Titel): ignorieren, sonst landet der Titel im JIRA-Ticket und wird
+        // beim Kopieren doppelt ausgegeben.
+        if(!info.key && !info.link) return;
         incoming.jiraTicket = info.key || val;
         if(info.link) incoming.jiraLink = info.link;
         return;
@@ -3076,6 +3080,13 @@ document.querySelectorAll("thead th[data-k]").forEach(th=>{
       const v = convertHyperlinkFormulas(r.own.customFields[k]);
       if(v !== r.own.customFields[k]){ r.own.customFields[k] = v; changed = true; }
     });
+    // Titel, der beim Confluence-Abgleich ins JIRA-Ticket gerutscht ist
+    // (Zelle „Titel / JIRA“ ohne Jira), wieder entfernen.
+    const norm = s=>String(s||"").replace(/\s+/g," ").trim();
+    const jt = norm(r.own.jiraTicket), subj = norm(r.sap && r.sap.subject);
+    if(jt && subj && !r.own.jiraLink && !JIRA_KEY_RE.test(jt) && !extractUrl(jt) && jt.includes(subj)){
+      r.own.jiraTicket = ""; changed = true;
+    }
     // als ungesynct markieren, damit der korrigierte Link wieder nach Confluence geht
     if(changed){ r.sync.dirty = true; fixed.push(r); }
   });
